@@ -1,0 +1,515 @@
+---
+title: "SSC Reference Point Workshop"
+author: "Jerelle Jesse"
+format: html
+editor: visual
+echo: false
+message: false
+warning: false
+---
+
+## New England Reference Points
+
+Overview of reference point approaches used for New England Fishery Management Council stocks
+
+```{r}
+#| echo: false
+library(here)
+library(tidyverse)
+library(ggrepel)
+library(stringr)
+library(ggbreak)
+library(RColorBrewer)
+library(stringr)
+library(forcats)
+library(janitor)
+library(DT)
+library(kableExtra)
+
+NE <- read.csv(here("data/NE_update.csv"))
+#clean data
+clean <- function(df) {
+  df %>%
+    clean_names() %>%  # snake_case column names
+    mutate(across(everything(), ~ {
+      if (is.character(.x) || is.factor(.x)) {
+        .x %>%
+          as.character() %>%
+          str_trim() %>%
+          str_to_title() %>%
+          na_if("") %>%
+          factor() %>%
+          fct_drop()
+      } else {
+        .x  # leave numeric, dates, etc. untouched
+      }
+    }))
+}
+
+
+data <- clean(NE)
+
+```
+
+```{r}
+#| warning: false
+#| message: false
+#| echo: false
+
+summary_plot <- function(df, var1, var2 = NULL) {
+  
+  if (is.null(var2)) {
+    # Frequency table
+    summary_df <- df %>%
+      group_by(.data[[var1]]) %>%
+      summarise(n = n(), .groups = "drop") %>%
+      mutate(prop = n / sum(n))
+    
+    # count Plot
+    #summary_df[[var1]] <- str_wrap(summary_df[[var1]], width = 50)
+    count_plot <- ggplot(summary_df, aes(x = .data[[var1]], y = n)) +
+      geom_col(fill = "steelblue") +
+      labs(x = var1, y = "Count") +
+      theme_minimal()+
+      theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+    
+    return(list(
+      table = summary_df,
+      count_plot = count_plot
+    ))
+    
+  } else {
+    # Frequency table
+    summary_df <- df %>%
+      group_by(.data[[var1]], .data[[var2]]) %>%
+      summarise(n = n(), .groups = "drop_last") %>%
+      mutate(prop_within_group = n / sum(n)) %>%
+      ungroup()
+    
+    # Count plot
+    #summary_df[[var1]] <- str_wrap(summary_df[[var1]], width = 20)
+    #summary_df[[var2]] <- str_wrap(summary_df[[var2]], width = 20)
+    count_plot <- ggplot(summary_df, aes(x = .data[[var1]], y = n, fill = .data[[var2]])) +
+      geom_col(position = "stack") +
+      labs(x = var1, y = "Count", fill = var2) +
+      theme_minimal()+
+      theme(axis.text.x = element_text(angle = 45, hjust = 1))
+    
+    # Proportion plot
+    prop_plot <- ggplot(summary_df, aes(x = .data[[var1]], y = prop_within_group, fill = .data[[var2]])) +
+      geom_col(position = "fill") +
+      labs(x = var1, y = "Proportion", fill = var2) +
+      theme_minimal()+
+      theme(axis.text.x = element_text(angle = 45, hjust = 1))
+
+    return(list(
+      table = summary_df,
+      count_plot = count_plot,
+      prop_plot = prop_plot
+    ))
+  }
+}
+```
+
+### Species
+
+::: panel-tabset
+## Stocks
+
+```{r}
+data%>%
+  select(species, stock)%>%
+  kable()
+```
+
+## Region
+
+```{r}
+data%>%
+  arrange(region)%>%
+  select(region, species)%>%
+  kable()
+```
+
+## FMPs
+
+```{r}
+data%>%
+  select(fm_ps, species)%>%
+  kable()
+```
+
+## Feeding Guilds
+
+```{r}
+data%>%
+  arrange(feeding_guild)%>%
+  select(feeding_guild, species)%>%
+  kable()
+```
+
+## Functional Groups
+
+```{r}
+data%>%
+  arrange(functional_group)%>%
+  select(functional_group, species)%>%
+  kable()
+```
+
+## Climate Vulnerability
+
+```{r}
+data%>%
+  arrange(climate_vulnerability)%>%
+  select(climate_vulnerability, species)%>%
+  kable()
+```
+:::
+
+### Assessment
+
+::: panel-tabset
+## General Approach
+
+```{r}
+#| echo: false
+datatable(summary_plot(data, "assessment_type")$table)
+summary_plot(data, "assessment_type")$count_plot
+```
+
+## Model
+
+```{r}
+#| echo: false
+summary_plot(data,"assessment_type", "assessment_model")$count_plot
+```
+
+## Region
+
+```{r}
+#| echo: false
+summary_plot(data,"assessment_type", "region")$count_plot
+```
+
+## FMP
+
+```{r}
+summary_plot(data, "assessment_type", "fm_ps")$count_plot
+```
+
+## Feeding Guild
+
+```{r}
+summary_plot(data, "assessment_type", "feeding_guild")$count_plot
+```
+
+## Functional Group
+
+```{r}
+summary_plot(data, "assessment_type", "functional_group")$count_plot
+```
+:::
+
+### Reference Point Estimation Approach
+
+::: panel-tabset
+## General Approach
+
+```{r}
+datatable(summary_plot(data, "reference_point_estimation_approach")$table)
+summary_plot(data, "reference_point_estimation_approach")$count_plot
+```
+
+## Method
+
+```{r}
+summary_plot(data, "reference_point_estimation_approach", "reference_point_estimation_method")$count_plot
+```
+
+## Region
+
+```{r}
+summary_plot(data,"reference_point_estimation_approach", "region")$count_plot
+```
+
+## FMP
+
+```{r}
+summary_plot(data, "reference_point_estimation_approach", "fm_ps")$count_plot
+```
+
+## Feeding Guilds
+
+```{r}
+summary_plot(data,"reference_point_estimation_approach",  "feeding_guild")$count_plot
+```
+
+## Functional Groups
+
+```{r}
+summary_plot(data, "reference_point_estimation_approach", "functional_group")$count_plot
+```
+:::
+
+### Biomass Reference Point
+
+::: panel-tabset
+## Method
+
+```{r}
+analytical <- filter(data, reference_point_estimation_approach=="Analytical")
+datatable(summary_plot(analytical, "biomass_target_ssbmsy")$table)
+summary_plot(analytical, "biomass_target_ssbmsy")$count_plot
+```
+
+## Region
+
+```{r}
+summary_plot(analytical, "biomass_target_ssbmsy", "region")$count_plot
+```
+
+## FMP
+
+```{r}
+summary_plot(analytical, "biomass_target_ssbmsy", "fm_ps")$count_plot
+```
+
+## Feeding Guild
+
+```{r}
+summary_plot(analytical, "biomass_target_ssbmsy", "feeding_guild")$count_plot
+
+```
+
+## Functional Group
+
+```{r}
+summary_plot(analytical, "biomass_target_ssbmsy", "functional_group")$count_plot
+
+```
+
+## Empirical
+
+```{r}
+empirical <- filter(data, reference_point_estimation_approach=="Empirical")
+datatable(summary_plot(empirical, "biomass_target_ssbmsy")$table)
+summary_plot(empirical, "biomass_target_ssbmsy")$count_plot
+```
+:::
+
+### Fishing Mortality Reference Point
+
+::: panel-tabset
+## Method
+
+```{r}
+datatable(summary_plot(analytical, "fishing_mortality_threshold_fmsy")$table)
+summary_plot(analytical, "fishing_mortality_threshold_fmsy")$count_plot
+
+```
+
+## Region
+
+```{r}
+summary_plot(analytical, "fishing_mortality_threshold_fmsy", "region")$count_plot
+```
+
+## FMP
+
+```{r}
+summary_plot(analytical, "fishing_mortality_threshold_fmsy", "fm_ps")$count_plot
+```
+
+## Feeding Guild
+
+```{r}
+summary_plot(analytical, "fishing_mortality_threshold_fmsy", "feeding_guild")$count_plot
+
+```
+
+## Functional Group
+
+```{r}
+summary_plot(analytical, "fishing_mortality_threshold_fmsy", "functional_group")$count_plot
+
+```
+
+## Empirical
+
+```{r}
+datatable(summary_plot(empirical, "fishing_mortality_threshold_fmsy")$table)
+summary_plot(empirical, "fishing_mortality_threshold_fmsy")$count_plot
+```
+:::
+
+### Recruitment Assumption
+
+::: panel-tabset
+## General Approach
+
+```{r}
+#| echo: false
+datatable(summary_plot(analytical, "recruitment_assumption")$table)
+summary_plot(analytical, "recruitment_assumption")$count_plot
+
+```
+
+## Region
+
+```{r}
+summary_plot(analytical, "recruitment_assumption", "region")$count_plot
+```
+
+## FMP
+
+```{r}
+summary_plot(analytical, "recruitment_assumption", "fm_ps")$count_plot
+
+```
+
+## Feeding Guild
+
+```{r}
+summary_plot(analytical, "recruitment_assumption", "feeding_guild")$count_plot
+
+```
+
+## Funtional Group
+
+```{r}
+summary_plot(analytical, "recruitment_assumption", "functional_group")$count_plot
+
+```
+
+## Empirical
+
+```{r}
+datatable(summary_plot(empirical, "recruitment_assumption")$table)
+summary_plot(empirical, "recruitment_assumption")$count_plot
+```
+
+## Truncated Recruitment
+
+```{r}
+recent <- filter(analytical, truncated_recruitment %in% c("Yes", "Yes (Ecov)"))
+datatable(summary_plot(recent, "recruitment_assumption", "stock")$table)
+
+```
+:::
+
+### Rebuilding Plan
+
+::: panel-tabset
+## Rebuilding
+
+```{r}
+datatable(summary_plot(data, "rebuilding_plan")$table)
+summary_plot(data, "rebuilding_plan")$count_plot
+```
+
+## Assessment Method
+
+```{r}
+summary_plot(data, "assessment_type", "rebuilding_plan")$count_plot
+summary_plot(data, "rebuilding_plan", "assessment_type")$count_plot
+```
+
+## Estimation Method
+
+```{r}
+summary_plot(data, "reference_point_estimation_method", "rebuilding_plan")$count_plot
+summary_plot(data, "rebuilding_plan", "reference_point_estimation_method")$count_plot
+```
+
+## Biomass Reference Point
+
+```{r}
+summary_plot(analytical, "biomass_target_ssbmsy", "rebuilding_plan")$count_plot
+summary_plot(analytical, "rebuilding_plan", "biomass_target_ssbmsy")$count_plot
+```
+
+## Recruitment Assumption
+
+```{r}
+summary_plot(data, "recruitment_assumption", "rebuilding_plan")$count_plot
+summary_plot(data, "rebuilding_plan", "recruitment_assumption")$count_plot
+```
+:::
+
+### Climate Vulnerability
+
+::: panel-tabset
+## General climate
+
+```{r}
+datatable(summary_plot(data, "climate_vulnerability")$table)
+summary_plot(data, "climate_vulnerability")$count_plot
+```
+
+## Assessment Method
+
+```{r}
+summary_plot(data, "climate_vulnerability", "assessment_type")$count_plot
+summary_plot(data, "assessment_type", "climate_vulnerability")$count_plot
+
+```
+
+## Estimation Method
+
+```{r}
+
+summary_plot(data, "climate_vulnerability", "reference_point_estimation_method")$count_plot
+summary_plot(data, "reference_point_estimation_method", "climate_vulnerability")$count_plot
+```
+
+## Biomass Reference Point
+
+```{r}
+summary_plot(analytical, "climate_vulnerability", "biomass_target_ssbmsy")$count_plot
+summary_plot(analytical, "biomass_target_ssbmsy", "climate_vulnerability")$count_plot
+```
+
+## Fishing Mortality Reference Point
+
+```{r}
+summary_plot(analytical, "climate_vulnerability", "fishing_mortality_threshold_fmsy")$count_plot
+summary_plot(analytical, "fishing_mortality_threshold_fmsy", "climate_vulnerability")$count_plot
+```
+
+## Recruitment Assumption
+
+```{r}
+summary_plot(analytical, "climate_vulnerability", "recruitment_assumption")$count_plot
+summary_plot(analytical, "recruitment_assumption", "climate_vulnerability")$count_plot
+```
+
+## Region
+
+```{r}
+summary_plot(data, "climate_vulnerability", "region")$count_plot
+summary_plot(data, "region", "climate_vulnerability")$count_plot
+```
+
+## FMP
+
+```{r}
+summary_plot(data, "climate_vulnerability", "fm_ps")$count_plot
+summary_plot(data, "fm_ps", "climate_vulnerability")$count_plot
+```
+
+## Feeding Guild
+
+```{r}
+summary_plot(data, "climate_vulnerability", "feeding_guild")$count_plot
+summary_plot(data, "feeding_guild", "climate_vulnerability")$count_plot
+```
+
+## Functional Group
+
+```{r}
+summary_plot(data, "climate_vulnerability", "functional_group")$count_plot
+summary_plot(data, "functional_group", "climate_vulnerability")$count_plot
+```
+:::
