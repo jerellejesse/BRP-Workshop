@@ -1,0 +1,97 @@
+---
+title: "DRP Workshop: Synthesis & Implementation"
+author: "Jerelle Jesse"
+format: 
+  html:
+    page-layout: full
+    self-contained: true
+    toc: true
+    theme: cosmo
+---
+
+```{r setup, include=FALSE}
+library(tidyverse)
+library(crosstalk)
+library(plotly)
+library(DT)
+library(here)
+library(janitor)
+
+#clean data
+clean <- function(df) {
+  df %>%
+    clean_names() %>%  # snake_case column names
+    mutate(across(everything(), ~ {
+      if (is.character(.x) || is.factor(.x)) {
+        .x %>%
+          as.character() %>%
+          str_trim() %>%
+          str_to_title() %>%
+          na_if("") %>%
+          factor() %>%
+          fct_drop()
+      } else {
+        .x  # leave numeric, dates, etc. untouched
+      }
+    }))
+}
+
+df_synth <- read.csv(here("data/NE_update.csv"))
+df <- clean(df_synth)
+
+# Shared Data for Sidebar Connectivity
+sd <- SharedData$new(df)
+```
+
+```{r}
+#| column: screen-inset
+bscols(
+  widths = c(2, 10),
+  # SIDEBAR FILTERS
+  list(
+    filter_select("fmp", "Fishery Management Plan", sd, ~fm_ps),
+    filter_checkbox("risk", "Climate Risk Level", sd, ~climate_vulnerability),
+    filter_select("type", "Assessment Tier", sd, ~assessment_type),
+    filter_select("proxy", "F-MSY Proxy", sd, ~reference_point_estimation_approach)
+  ),
+  
+  # MAIN CONTENT TABS
+  div(
+    class = "panel-tabset",
+    
+    ### TAB 1: RISK MATRIX
+    "## 🚩 DRP Priority Matrix",
+    "This matrix identifies stocks where high climate risk intersects with static management. Red points indicate primary candidates for DRP discussion.",
+    renderPlotly({
+      plot_ly(sd, 
+              x = ~assessment_type, 
+              y = ~climate_vulnerability, 
+              color = ~reference_point_estimation_approach,
+              text = ~paste("Species:", species, "<br>Rebuilding:", rebuilding_plan),
+              type = "scatter", mode = "markers",
+              marker = list(size = 25, opacity = 0.7)) %>%
+        layout(xaxis = list(title = "Assessment Complexity"),
+               yaxis = list(title = "Climate Vulnerability"))
+    }),
+    
+    ### TAB 2: STATIONARITY ANALYSIS
+    "## 📉 Stationarity of F40%",
+    "83% of stocks currently rely on F40%. Use this view to see which of these stocks are in High-Risk climate categories, suggesting the 40% proxy may no longer be appropriate.",
+    renderPlotly({
+      plot_ly(sd, x = ~reference_point_estimation_approach, color = ~climate_vulnerability, type = "histogram") %>%
+        layout(barmode = "stack",
+               xaxis = list(title = "Fishing Mortality Proxy"),
+               yaxis = list(title = "Count of Stocks"))
+    }),
+    
+    ### TAB 3: IMPLEMENTATION TRIAGE
+    "## 📋 Implementation Triage",
+    "Filter this list to identify stocks ready for DRP 'phased control rules' or those requiring scientific uncertainty buffers.",
+    datatable(sd, rownames = FALSE, 
+              options = list(pageLength = 10, dom = 'tip'),
+              class = 'cell-border stripe hover')
+  )
+)
+```
+
+

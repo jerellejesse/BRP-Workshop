@@ -20,7 +20,11 @@ head(MA)
 unique(MA$Reference.Point.Estimation.Method)
 MA <- MA %>%
   mutate(Reference.Point.Estimation.Method = if_else(str_starts(Reference.Point.Estimation.Method, "Used"), "MSE", Reference.Point.Estimation.Method))%>%
-  mutate(Reference.Point.Estimation.Method = if_else(str_starts(Reference.Point.Estimation.Method, "Overfishing"), "Empirical", Reference.Point.Estimation.Method))
+  mutate(Reference.Point.Estimation.Method = if_else(str_starts(Reference.Point.Estimation.Method, "Overfishing"), "Empirical", Reference.Point.Estimation.Method))%>%
+  mutate(Reference.point.Estimation.Approach = if_else(str_detect(Stock, "Longfin"), "Empirical", Reference.point.Estimation.Approach))%>%
+  mutate(Reference.Point.Estimation.Method = if_else(str_detect(Stock, "Longfin"), "Empirical", Reference.Point.Estimation.Method))
+
+MA$Reference.Point.Estimation.Method[MA$Reference.Point.Estimation.Method=="SSB per recruit "]<-"SSB per recruit"
 
 # Recruitment assumption
 unique(MA$Recruitment.Assumption)
@@ -53,10 +57,13 @@ MA_filter$Fcurrent.FMSY <- as.numeric(gsub("%", "", MA_filter$Fcurrent.FMSY)) / 
 #### Plots ####
 #estimation method
 MA$Reference.Point.Estimation.Method <- str_wrap(MA$Reference.Point.Estimation.Method, width = 15)
-ggplot(MA)+geom_bar(aes(x=Reference.Point.Estimation.Method))+
+MA$Reference.Point.Estimation.Method <- factor(MA$Reference.Point.Estimation.Method, levels = c("Empirical", "Pups per\nrecruit", "Non-parametric\nSSB per recruit",  "Non-parametric\nyield and SSB\nper recruit", "MSE", "SSB per recruit", "None" ))
+ggplot(MA)+geom_bar(aes(x=Reference.Point.Estimation.Method, fill=Reference.point.Estimation.Approach))+
   theme_minimal()+
   labs(x="Reference Point Estimation Method", title = "Mid-Atlantic")+
-  theme(text = element_text(size = 16))
+  theme(text = element_text(size = 16), legend.position = "bottom", legend.title = element_blank())+
+  scale_fill_brewer(palette = "Paired")
+
 
 #recruitment assumption
 MA$Recruitment.Assumption <- str_wrap(MA$Recruitment.Assumption, width = 15)
